@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { RefreshControl } from "@/components/refresh-control"
 import { useApConfig } from "@/hooks/use-router-data"
-import { Wifi, Eye, EyeOff, Save, Radio, Shield, Antenna, AlertCircle } from "lucide-react"
+import { Wifi, Eye, EyeOff, Save, Radio, Shield, Antenna, AlertCircle, Lock } from "lucide-react"
 
 interface LocalConfig {
   "2.4ghz": { isRadioEnabled: boolean }
@@ -92,9 +92,22 @@ export default function WifiPage() {
     setHasChanges(true)
   }
 
+  // The gateway rejects a config where 6 GHz is on but 5 GHz is off —
+  // 6 GHz cannot run without 5 GHz. Compute whether a toggle would create
+  // that invalid state so we can block it (mirrors the SSID band guard).
+  const wouldOrphan6ghz = (band: "2.4ghz" | "5.0ghz" | "6.0ghz") => {
+    if (!localConfig?.["6.0ghz"]) return false
+    const next5g = band === "5.0ghz" ? !localConfig["5.0ghz"]?.isRadioEnabled : localConfig["5.0ghz"]?.isRadioEnabled
+    const next6g = band === "6.0ghz" ? !localConfig["6.0ghz"]?.isRadioEnabled : localConfig["6.0ghz"]?.isRadioEnabled
+    return Boolean(next6g && !next5g)
+  }
+
   // Toggle radio band
   const toggleRadioBand = (band: "2.4ghz" | "5.0ghz" | "6.0ghz") => {
     if (!localConfig) return
+
+    // Block toggles that would leave 6 GHz enabled without 5 GHz
+    if (wouldOrphan6ghz(band)) return
 
     const currentValue = localConfig[band]?.isRadioEnabled
 
@@ -260,14 +273,23 @@ export default function WifiPage() {
                     <div className="flex items-center gap-2">
                       <Antenna className="h-4 w-4 text-blue-500" />
                       <Label className="font-medium">5 GHz</Label>
+                      {wouldOrphan6ghz("5.0ghz") && (
+                        <Badge variant="secondary" className="gap-1 text-xs font-normal">
+                          <Lock className="h-3 w-3" />
+                          Required by 6 GHz
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      Faster speeds, shorter range
+                      {wouldOrphan6ghz("5.0ghz")
+                        ? "Turn off 6 GHz first to disable 5 GHz"
+                        : "Faster speeds, shorter range"}
                     </p>
                   </div>
                   <Switch
                     checked={localConfig?.["5.0ghz"]?.isRadioEnabled ?? false}
                     onCheckedChange={() => toggleRadioBand("5.0ghz")}
+                    disabled={wouldOrphan6ghz("5.0ghz")}
                   />
                 </div>
                 {localConfig?.["6.0ghz"] && (
@@ -284,8 +306,14 @@ export default function WifiPage() {
                     <Switch
                       checked={localConfig?.["6.0ghz"]?.isRadioEnabled ?? false}
                       onCheckedChange={() => toggleRadioBand("6.0ghz")}
+                      disabled={wouldOrphan6ghz("6.0ghz")}
                     />
                   </div>
+                )}
+                {localConfig?.["6.0ghz"]?.isRadioEnabled && (
+                  <p className="text-xs text-muted-foreground">
+                    6 GHz requires 5 GHz — the gateway won&apos;t accept 6 GHz on its own.
+                  </p>
                 )}
               </>
             )}

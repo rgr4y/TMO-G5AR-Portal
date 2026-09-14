@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
+import { AUTH_COOKIE, ROUTER_IP_COOKIE, cookieOptions, storeCredentials } from "@/lib/router-api"
 
 const DEFAULT_ROUTER_IP = "192.168.12.1"
 
@@ -17,25 +18,17 @@ export async function POST(request: Request) {
     const data = await response.json()
 
     if (data.auth?.token) {
-      const tokenMaxAge = data.auth.expiration - Math.floor(Date.now() / 1000)
+      // Persist login for weeks. The gateway token itself is short-lived, so we
+      // also store the credentials and silently re-auth when it expires
+      // (see reauth in router-api.ts). Cookie lifetime is fixed, not tied to
+      // the gateway token's expiration.
+      cookies().set(AUTH_COOKIE, data.auth.token, cookieOptions)
 
-      // Set auth cookie (secure only if actually using HTTPS)
-      cookies().set("auth_token", data.auth.token, {
-        httpOnly: true,
-        secure: false, // Allow HTTP for local network access
-        sameSite: "lax",
-        maxAge: tokenMaxAge,
-        path: "/",
-      })
+      // Store credentials (httpOnly) for silent re-authentication
+      storeCredentials(username, password)
 
       // Store router IP in cookie for other API routes
-      cookies().set("router_ip", ip, {
-        httpOnly: true,
-        secure: false, // Allow HTTP for local network access
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 30, // 30 days
-        path: "/",
-      })
+      cookies().set(ROUTER_IP_COOKIE, ip, cookieOptions)
 
       return NextResponse.json({ success: true })
     } else {

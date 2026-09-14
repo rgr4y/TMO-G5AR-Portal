@@ -198,6 +198,19 @@ export function DeviceSheet({ client, onClose }: DeviceSheetProps) {
                 {client.connected ? "Online" : "Offline"}
               </Badge>
             </div>
+            {client.ipv6?.filter(Boolean).length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">IPv6</p>
+                {client.ipv6.filter(Boolean).map((addr) => (
+                  <code
+                    key={addr}
+                    className="block bg-muted/50 px-2 py-1 rounded-lg text-xs break-all"
+                  >
+                    {addr}
+                  </code>
+                ))}
+              </div>
+            )}
           </div>
 
           <hr className="border-border/50" />

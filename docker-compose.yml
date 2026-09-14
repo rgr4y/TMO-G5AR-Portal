@@ -1,0 +1,30 @@
+services:
+  tmo_5g_portal:
+    image: node:24-alpine
+    container_name: tmo_5g_portal
+    working_dir: /app
+    # Install deps only when the volume is empty, then run the dev server with HMR.
+    command: sh -c "[ -d node_modules/next ] || npm ci; npm run start"
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      # Host port configurable via LISTEN_PORT (.env); container stays on 3000.
+      - ${LISTEN_PORT:-3000}:3000
+    volumes:
+      # Bind mount the source so edits hot-reload without rebuilding the image.
+      - .:/app
+      # Named volumes shadow the host copies (host is darwin, container is linux).
+      - node_modules:/app/node_modules
+      - next_cache:/app/.next
+    environment:
+      - NODE_ENV=development
+      - HOSTNAME=0.0.0.0
+      # Interpolated so .env can override; defaults to true (reliable file-change
+      # detection across the bind mount).
+      - WATCHPACK_POLLING=${WATCHPACK_POLLING:-true}
+    restart: unless-stopped
+volumes:
+  node_modules: null
+  next_cache: null
+networks: {}

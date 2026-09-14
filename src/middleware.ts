@@ -24,9 +24,10 @@ const protectedPages = [
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   const authToken = request.cookies.get("auth_token")?.value
+  const creds = request.cookies.get("router_creds")?.value
 
-  // Check if user is authenticated (token exists and is not empty)
-  const isAuthenticated = authToken && authToken.length > 0
+  // Authenticated if we have a token OR stored credentials to silently re-auth.
+  const isAuthenticated = Boolean((authToken && authToken.length > 0) || (creds && creds.length > 0))
 
   // Check if it's a protected API route
   if (protectedApiRoutes.some((route) => pathname.startsWith(route))) {

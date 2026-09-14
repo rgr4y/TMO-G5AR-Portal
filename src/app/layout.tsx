@@ -5,8 +5,8 @@ import "./globals.css"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "G5AR Portal - 5G Gateway Manager",
-  description: "Modern web admin interface for Arcadyan G5AR 5G Gateway",
+  title: "5G Gateway Portal",
+  description: "Modern web admin interface for T-Mobile / Arcadyan 5G Gateways (G5AR, G5SE)",
   icons: {
     icon: "/logo.svg",
     apple: "/logo.svg",

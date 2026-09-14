@@ -58,13 +58,15 @@ export default function LoginPage() {
         } else {
           localStorage.removeItem("remembered_username")
         }
+        // Keep the button disabled through navigation — do NOT clear loading
+        // here, or it flickers enabled while the route change is in flight.
         router.push("/")
       } else {
         setError(data.error || "Login failed")
+        setLoading(false)
       }
     } catch (err) {
       setError("Connection failed. Is the gateway reachable?")
-    } finally {
       setLoading(false)
     }
   }
@@ -91,7 +93,7 @@ export default function LoginPage() {
               height={48}
             />
             <div>
-              <h1 className="text-2xl font-bold">G5AR Portal</h1>
+              <h1 className="text-2xl font-bold">5G Gateway Portal</h1>
               <p className="text-muted-foreground">T-Mobile Gateway Administration</p>
             </div>
           </div>

@@ -191,7 +191,19 @@ export default function DevicesPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <code className="text-sm bg-muted/50 px-2 py-1 rounded-lg">{client.ipv4}</code>
+                        <div className="flex flex-col gap-1 items-start">
+                          <code className="text-sm bg-muted/50 px-2 py-1 rounded-lg">{client.ipv4}</code>
+                          {client.ipv6
+                            ?.filter(Boolean)
+                            .map((addr) => (
+                              <code
+                                key={addr}
+                                className="text-xs text-muted-foreground break-all px-2"
+                              >
+                                {addr}
+                              </code>
+                            ))}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <code className="text-xs text-muted-foreground">

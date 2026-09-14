@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { SignalBars } from "@/components/signal-bars"
 import { SignalBarChart } from "@/components/signal-chart"
 import { RefreshControl } from "@/components/refresh-control"
-import { useGatewayInfo, useClients } from "@/hooks/use-router-data"
+import { useGatewayInfo, useClients, useCellInfo } from "@/hooks/use-router-data"
 import { formatUptime } from "@/lib/utils"
 import {
   Wifi,
@@ -21,13 +21,16 @@ import {
 export default function Dashboard() {
   const { data: gateway, isLoading: gatewayLoading, mutate: mutateGateway } = useGatewayInfo()
   const { data: clients, isLoading: clientsLoading, mutate: mutateClients } = useClients()
+  const { data: cell, mutate: mutateCell } = useCellInfo()
 
   const handleRefresh = useCallback(() => {
     mutateGateway()
     mutateClients()
-  }, [mutateGateway, mutateClients])
+    mutateCell()
+  }, [mutateGateway, mutateClients, mutateCell])
 
   const signal5g = gateway?.signal?.["5g"]
+  const cqi = cell?.cell?.["5g"]?.cqi
   const device = gateway?.device
   const time = gateway?.time
   const generic = gateway?.signal?.generic
@@ -170,6 +173,7 @@ export default function Dashboard() {
                 rsrq={signal5g.rsrq}
                 sinr={signal5g.sinr}
                 rssi={signal5g.rssi}
+                cqi={cqi}
               />
             ) : (
               <div className="py-8 text-center text-muted-foreground">
@@ -208,6 +212,13 @@ export default function Dashboard() {
                 <div className="flex justify-between py-3 border-b border-border/50">
                   <span className="text-muted-foreground">gNB ID</span>
                   <span className="font-mono text-sm font-medium">{signal5g.gNBID}</span>
+                </div>
+                <div className="flex justify-between py-3 border-b border-border/50">
+                  <span className="text-muted-foreground">gNB ID (Cellmapper)</span>
+                  <span className="font-mono text-sm font-medium">
+                    {(signal5g.gNBID >> 4).toString(16).toUpperCase()}
+                    <span className="text-muted-foreground"> · sector {signal5g.gNBID & 0xf}</span>
+                  </span>
                 </div>
                 <div className="flex justify-between py-3 border-b border-border/50">
                   <span className="text-muted-foreground">Cell ID</span>

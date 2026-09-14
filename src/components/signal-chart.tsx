@@ -85,10 +85,11 @@ interface SignalBarChartProps {
   rsrq: number
   sinr: number
   rssi: number
+  cqi?: number
 }
 
-export function SignalBarChart({ rsrp, rsrq, sinr, rssi }: SignalBarChartProps) {
-  const getColor = (value: number, type: "rsrp" | "rsrq" | "sinr" | "rssi") => {
+export function SignalBarChart({ rsrp, rsrq, sinr, rssi, cqi }: SignalBarChartProps) {
+  const getColor = (value: number, type: "rsrp" | "rsrq" | "sinr" | "rssi" | "cqi") => {
     switch (type) {
       case "rsrp":
         if (value >= -80) return "#22c55e"
@@ -110,10 +111,17 @@ export function SignalBarChart({ rsrp, rsrq, sinr, rssi }: SignalBarChartProps) 
         if (value >= -75) return "#84cc16"
         if (value >= -85) return "#eab308"
         return "#ef4444"
+      case "cqi":
+        // CQI is an integer 0-15; higher is better
+        if (value >= 13) return "#22c55e"
+        if (value >= 10) return "#84cc16"
+        if (value >= 7) return "#eab308"
+        if (value >= 4) return "#f97316"
+        return "#ef4444"
     }
   }
 
-  const getPercentage = (value: number, type: "rsrp" | "rsrq" | "sinr" | "rssi") => {
+  const getPercentage = (value: number, type: "rsrp" | "rsrq" | "sinr" | "rssi" | "cqi") => {
     switch (type) {
       case "rsrp":
         return Math.max(0, Math.min(100, ((value + 140) / 96) * 100))
@@ -123,6 +131,8 @@ export function SignalBarChart({ rsrp, rsrq, sinr, rssi }: SignalBarChartProps) 
         return Math.max(0, Math.min(100, ((value + 10) / 40) * 100))
       case "rssi":
         return Math.max(0, Math.min(100, ((value + 100) / 70) * 100))
+      case "cqi":
+        return Math.max(0, Math.min(100, (value / 15) * 100))
     }
   }
 
@@ -131,6 +141,9 @@ export function SignalBarChart({ rsrp, rsrq, sinr, rssi }: SignalBarChartProps) 
     { label: "RSRQ", value: rsrq, unit: "dB", type: "rsrq" as const },
     { label: "SINR", value: sinr, unit: "dB", type: "sinr" as const },
     { label: "RSSI", value: rssi, unit: "dBm", type: "rssi" as const },
+    ...(cqi !== undefined
+      ? [{ label: "CQI", value: cqi, unit: "", type: "cqi" as const }]
+      : []),
   ]
 
   return (

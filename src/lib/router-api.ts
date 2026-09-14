@@ -2,14 +2,31 @@ import { cookies } from "next/headers"
 
 const DEFAULT_ROUTER_IP = "192.168.12.1"
 
+export const AUTH_COOKIE = "auth_token"
+export const CREDS_COOKIE = "router_creds"
+export const ROUTER_IP_COOKIE = "router_ip"
+
+// Long-lived so login persists for weeks. The gateway's own bearer token is
+// short-lived, so we silently re-authenticate (see reauth) when it expires
+// rather than tying the browser cookie lifetime to the gateway token.
+export const COOKIE_MAX_AGE = 60 * 60 * 24 * 30 // 30 days
+
+export const cookieOptions = {
+  httpOnly: true,
+  secure: false, // Allow HTTP for local network access
+  sameSite: "lax" as const,
+  maxAge: COOKIE_MAX_AGE,
+  path: "/",
+}
+
 export function getRouterIp(): string {
   const cookieStore = cookies()
-  return cookieStore.get("router_ip")?.value || DEFAULT_ROUTER_IP
+  return cookieStore.get(ROUTER_IP_COOKIE)?.value || DEFAULT_ROUTER_IP
 }
 
 export function getAuthToken(): string {
   const cookieStore = cookies()
-  const token = cookieStore.get("auth_token")?.value
+  const token = cookieStore.get(AUTH_COOKIE)?.value
 
   if (!token) {
     throw new Error("Not authenticated")
@@ -18,27 +35,90 @@ export function getAuthToken(): string {
   return token
 }
 
+// Store the gateway credentials so we can silently re-auth when the gateway
+// token expires. httpOnly cookie: not readable by page JS. On this LAN portal
+// (served over plain HTTP) this is the practical bar — treat host access as trust.
+export function storeCredentials(username: string, password: string): void {
+  const encoded = Buffer.from(JSON.stringify({ username, password })).toString("base64")
+  cookies().set(CREDS_COOKIE, encoded, cookieOptions)
+}
+
+function getStoredCredentials(): { username: string; password: string } | null {
+  const raw = cookies().get(CREDS_COOKIE)?.value
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64").toString("utf-8"))
+    if (typeof parsed?.username === "string" && typeof parsed?.password === "string") {
+      return parsed
+    }
+  } catch {
+    // fall through
+  }
+  return null
+}
+
+// Re-authenticate with the gateway using stored credentials, refresh the
+// auth_token cookie, and return the fresh token. Throws "Not authenticated"
+// if no credentials are stored or the gateway rejects them.
+async function reauth(): Promise<string> {
+  const creds = getStoredCredentials()
+  if (!creds) {
+    throw new Error("Not authenticated")
+  }
+
+  const routerIp = getRouterIp()
+  const res = await fetch(`http://${routerIp}/TMI/v1/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(creds),
+  })
+
+  const data = await res.json().catch(() => ({}))
+  if (!data.auth?.token) {
+    throw new Error("Not authenticated")
+  }
+
+  cookies().set(AUTH_COOKIE, data.auth.token, cookieOptions)
+  return data.auth.token
+}
+
 export async function routerFetch<T>(
   endpoint: string,
   options: { auth?: boolean; method?: string; body?: unknown } = {}
 ): Promise<T> {
   const { auth = false, method = "GET", body } = options
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  }
-
-  if (auth) {
-    const token = getAuthToken()
-    headers["Authorization"] = `Bearer ${token}`
-  }
-
   const routerIp = getRouterIp()
-  const response = await fetch(`http://${routerIp}${endpoint}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  })
+
+  const doFetch = (token?: string) => {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    }
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`
+    }
+    return fetch(`http://${routerIp}${endpoint}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    })
+  }
+
+  let token: string | undefined
+  if (auth) {
+    // Use the existing token if present; otherwise mint one from stored creds.
+    token = cookies().get(AUTH_COOKIE)?.value
+    if (!token) {
+      token = await reauth()
+    }
+  }
+
+  let response = await doFetch(token)
+
+  // Gateway token expired mid-session: silently re-auth once and retry.
+  if (auth && (response.status === 401 || response.status === 403)) {
+    token = await reauth() // throws "Not authenticated" if creds are gone/invalid
+    response = await doFetch(token)
+  }
 
   if (!response.ok) {
     // Handle authentication errors from the gateway

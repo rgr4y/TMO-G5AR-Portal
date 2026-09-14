@@ -111,6 +111,7 @@ export default function CellPage() {
                 rsrq={sector.rsrq}
                 sinr={sector.sinr}
                 rssi={sector.rssi}
+                cqi={signal5g?.cqi}
               />
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-muted/30 flex flex-col">

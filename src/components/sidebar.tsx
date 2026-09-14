@@ -17,6 +17,7 @@ import {
   PanelLeft,
 } from "lucide-react"
 import { useState, useEffect } from "react"
+import { useGatewayInfo } from "@/hooks/use-router-data"
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -33,6 +34,8 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) {
   const pathname = usePathname()
+  const { data: gateway } = useGatewayInfo()
+  const model = gateway?.device?.model
   const [isDark, setIsDark] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(collapsed)
 
@@ -93,7 +96,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
             className="flex-shrink-0"
           />
           {!isCollapsed && (
-            <h1 className="font-bold text-lg text-white">G5AR Portal</h1>
+            <h1 className="font-bold text-lg text-white">{model ? `${model} Portal` : "5G Gateway"}</h1>
           )}
         </div>
       </div>
