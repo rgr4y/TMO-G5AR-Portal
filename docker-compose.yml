@@ -4,13 +4,13 @@ services:
     container_name: tmo_5g_portal
     working_dir: /app
     # Install deps only when the volume is empty, then run the dev server with HMR.
-    command: sh -c "[ -d node_modules/next ] || npm ci; npm run start"
+    command: sh -c "[ -d node_modules/next ] || npm ci; npm run dev"
     env_file:
       - path: .env
         required: false
     ports:
       # Host port configurable via LISTEN_PORT (.env); container stays on 3000.
-      - ${LISTEN_PORT:-3000}:3000
+      - 0.0.0.0:${LISTEN_PORT:-3000}:3000
     volumes:
       # Bind mount the source so edits hot-reload without rebuilding the image.
       - .:/app
