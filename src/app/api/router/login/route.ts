@@ -18,17 +18,18 @@ export async function POST(request: Request) {
     const data = await response.json()
 
     if (data.auth?.token) {
+      const cookieStore = await cookies()
       // Persist login for weeks. The gateway token itself is short-lived, so we
       // also store the credentials and silently re-auth when it expires
       // (see reauth in router-api.ts). Cookie lifetime is fixed, not tied to
       // the gateway token's expiration.
-      cookies().set(AUTH_COOKIE, data.auth.token, cookieOptions)
+      cookieStore.set(AUTH_COOKIE, data.auth.token, cookieOptions)
 
       // Store credentials (httpOnly) for silent re-authentication
-      storeCredentials(username, password)
+      await storeCredentials(username, password)
 
       // Store router IP in cookie for other API routes
-      cookies().set(ROUTER_IP_COOKIE, ip, cookieOptions)
+      cookieStore.set(ROUTER_IP_COOKIE, ip, cookieOptions)
 
       return NextResponse.json({ success: true })
     } else {

@@ -19,13 +19,13 @@ export const cookieOptions = {
   path: "/",
 }
 
-export function getRouterIp(): string {
-  const cookieStore = cookies()
+export async function getRouterIp(): Promise<string> {
+  const cookieStore = await cookies()
   return cookieStore.get(ROUTER_IP_COOKIE)?.value || DEFAULT_ROUTER_IP
 }
 
-export function getAuthToken(): string {
-  const cookieStore = cookies()
+export async function getAuthToken(): Promise<string> {
+  const cookieStore = await cookies()
   const token = cookieStore.get(AUTH_COOKIE)?.value
 
   if (!token) {
@@ -38,13 +38,13 @@ export function getAuthToken(): string {
 // Store the gateway credentials so we can silently re-auth when the gateway
 // token expires. httpOnly cookie: not readable by page JS. On this LAN portal
 // (served over plain HTTP) this is the practical bar — treat host access as trust.
-export function storeCredentials(username: string, password: string): void {
+export async function storeCredentials(username: string, password: string): Promise<void> {
   const encoded = Buffer.from(JSON.stringify({ username, password })).toString("base64")
-  cookies().set(CREDS_COOKIE, encoded, cookieOptions)
+  ;(await cookies()).set(CREDS_COOKIE, encoded, cookieOptions)
 }
 
-function getStoredCredentials(): { username: string; password: string } | null {
-  const raw = cookies().get(CREDS_COOKIE)?.value
+async function getStoredCredentials(): Promise<{ username: string; password: string } | null> {
+  const raw = (await cookies()).get(CREDS_COOKIE)?.value
   if (!raw) return null
   try {
     const parsed = JSON.parse(Buffer.from(raw, "base64").toString("utf-8"))
@@ -61,12 +61,12 @@ function getStoredCredentials(): { username: string; password: string } | null {
 // auth_token cookie, and return the fresh token. Throws "Not authenticated"
 // if no credentials are stored or the gateway rejects them.
 async function reauth(): Promise<string> {
-  const creds = getStoredCredentials()
+  const creds = await getStoredCredentials()
   if (!creds) {
     throw new Error("Not authenticated")
   }
 
-  const routerIp = getRouterIp()
+  const routerIp = await getRouterIp()
   const res = await fetch(`http://${routerIp}/TMI/v1/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -78,7 +78,7 @@ async function reauth(): Promise<string> {
     throw new Error("Not authenticated")
   }
 
-  cookies().set(AUTH_COOKIE, data.auth.token, cookieOptions)
+  ;(await cookies()).set(AUTH_COOKIE, data.auth.token, cookieOptions)
   return data.auth.token
 }
 
@@ -87,7 +87,7 @@ export async function routerFetch<T>(
   options: { auth?: boolean; method?: string; body?: unknown } = {}
 ): Promise<T> {
   const { auth = false, method = "GET", body } = options
-  const routerIp = getRouterIp()
+  const routerIp = await getRouterIp()
 
   const doFetch = (token?: string) => {
     const headers: Record<string, string> = {
@@ -106,7 +106,7 @@ export async function routerFetch<T>(
   let token: string | undefined
   if (auth) {
     // Use the existing token if present; otherwise mint one from stored creds.
-    token = cookies().get(AUTH_COOKIE)?.value
+    token = (await cookies()).get(AUTH_COOKIE)?.value
     if (!token) {
       token = await reauth()
     }
