@@ -3,8 +3,12 @@ services:
     image: node:24-alpine
     container_name: tmo_5g_portal
     working_dir: /app
-    # Install deps only when the volume is empty, then run the dev server with HMR.
-    command: sh -c "[ -d node_modules/next ] || npm ci; npm run dev"
+    # Reinstall deps whenever package-lock.json changes (hash stamped into the
+    # node_modules volume), then run the dev server with HMR.
+    command: >-
+      sh -c 'h=$$(md5sum package-lock.json);
+      [ "$$h" = "$$(cat node_modules/.lock-hash 2>/dev/null)" ] ||
+      { npm ci && echo "$$h" > node_modules/.lock-hash; } && npm run dev'
     env_file:
       - path: .env
         required: false
